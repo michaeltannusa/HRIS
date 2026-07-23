@@ -1,12 +1,50 @@
 @inherits LayoutComponentBase
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject HrisAuthStateProvider HrisAuthStateProvider
+@inject ILocalStorageService LocalStorageService
+@inject NavigationManager NavigationManager
+@inject ISnackbar SnackBar
 
 <MudThemeProvider Theme="_hrisTheme" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
 
 <MudLayout>
     <MudAppBar Elevation="1" Dense="true">
         <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" OnClick="@((e) => DrawerToggle())" />
         <MudSpacer />
-        <MudIconButton Icon="@Icons.Material.Filled.MoreVert" Color="Color.Inherit" Edge="Edge.End" />
+        <MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" Dense="true">
+            <ActivatorContent>
+                <MudButton Variant="Variant.Text" Color="Color.Inherit" Class="px-2" Style="min-width: auto; border-radius: 50%;" OnClick="@context.ToggleAsync">
+                    <MudAvatar Color="Color.Primary" Variant="Variant.Filled" Size="Size.Medium">
+                        @GetUserInitials()
+                    </MudAvatar>
+                </MudButton>
+            </ActivatorContent>
+            <ChildContent>
+                <!-- Header Ringkas Informasi User -->
+                <div class="px-4 py-3">
+                    <MudText Typo="Typo.subtitle2">@(_sessionUser?.FirstName ?? "User")</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">@(_sessionUser?.Email ?? "email@example.com")</MudText>
+                </div>
+                <MudDivider />
+
+                <!-- Menu Items -->
+                <MudMenuItem Icon="@Icons.Material.Filled.Person">
+                    Profil Saya
+                </MudMenuItem>
+                <MudMenuItem Icon="@Icons.Material.Filled.Settings">
+                    Pengaturan
+                </MudMenuItem>
+                <MudDivider />
+
+                <!-- Tombol Logout dengan Akses Visual Jelas -->
+                <MudMenuItem Icon="@Icons.Material.Filled.Logout" IconColor="Color.Error" OnClick="@((e) => HandleLogout())">
+                    <MudText Color="Color.Error">Logout</MudText>
+                </MudMenuItem>
+            </ChildContent>
+        </MudMenu>
     </MudAppBar>
     <MudDrawer @bind-Open="_drawerOpen" Elevation="2">
         <MudDrawerHeader>
@@ -28,9 +66,64 @@
 {
     private MudTheme _hrisTheme = HRISTheme.Theme;
     bool _drawerOpen = true;
+    private SessionUser? _sessionUser;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+        await LoadSessionUser();
+    }
+
+    private async Task LoadSessionUser()
+    {
+        try
+        {
+            _sessionUser = await LocalStorageService.GetItemAsync<SessionUser>("sessionUser");
+        }
+        catch (Exception ex)
+        {
+            SnackBar.Add("Failed to load user data", Severity.Error);
+        }
+    }
 
     void DrawerToggle()
     {
         _drawerOpen = !_drawerOpen;
+    }
+
+    private string GetUserInitials()
+    {
+        if (_sessionUser == null)
+            return "U";
+
+        var fullName = $"{_sessionUser.FirstName} {_sessionUser.LastName}".Trim();
+
+        if (string.IsNullOrWhiteSpace(fullName))
+            return "U";
+
+        var parts = fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 1)
+            return parts[0][0].ToString().ToUpper();
+
+        return $"{parts[0][0]}{parts[^1][0]}".ToUpper();
+    }
+
+    private async Task HandleLogout()
+    {
+        try
+        {
+            await LocalStorageService.RemoveItemAsync("accessToken");
+            await LocalStorageService.RemoveItemAsync("refreshToken");
+            await LocalStorageService.RemoveItemAsync("sessionUser");
+
+            HrisAuthStateProvider.NotifyUserLogout();
+
+            SnackBar.Add("Logout successful", Severity.Success);
+            NavigationManager.NavigateTo("/auth/sign-in");
+        }
+        catch (Exception ex)
+        {
+            SnackBar.Add("Logout failed", Severity.Error);
+        }
     }
 }

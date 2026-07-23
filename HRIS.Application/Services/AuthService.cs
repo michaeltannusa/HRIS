@@ -1,9 +1,7 @@
 ﻿using HRIS.Application.Dtos.Auth;
 using HRIS.Application.Interfaces.Common;
 using HRIS.Application.Interfaces.Services;
-using HRIS.Domain.Entities;
 using Mapster;
-using MapsterMapper;
 
 namespace HRIS.Application.Services
 {
@@ -20,7 +18,7 @@ namespace HRIS.Application.Services
             this._jwtGenerator = jwtGenerator;
         }
 
-        public async Task<LoginResponseDto> Login(LoginRequest request, CancellationToken cancellationToken)
+        public async Task<LoginResponseDto> Login(LoginRequestDto request, CancellationToken cancellationToken)
         {        
             if (string.IsNullOrWhiteSpace(request.Username))
                 throw new Exception("Empty username");

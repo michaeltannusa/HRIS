@@ -1,0 +1,159 @@
+﻿@page "/auth/sign-in"
+@attribute [AllowAnonymous]
+@layout EmptyLayout
+@using HRIS.Application.Dtos.Auth
+@inject ISnackbar _snackBar
+@inject NavigationManager _navigationManager
+@inject IHttpClientFactory _httpClientFactory
+@inject ILocalStorageService _localStorageService
+@inject HrisAuthStateProvider _authStateProvider
+
+<div class="d-flex align-center justify-center min-vh-100 pa-4">
+    <MudContainer MaxWidth="MaxWidth.ExtraSmall" Class="pa-0">
+        <MudPaper Elevation="4" Class="pa-6 pa-sm-8">
+            
+            <div class="d-flex flex-column align-items-center mb-6">
+                <MudAvatar Color="Color.Primary" Variant="Variant.Filled" Size="Size.Large" Class="mb-2">
+                    <MudIcon Icon="@Icons.Material.Filled.Business" Size="Size.Medium" />
+                </MudAvatar>
+                <MudText Typo="Typo.h5" Style="font-weight: 700;" Color="Color.Primary" Align="Align.Center">
+                    HRIS
+                </MudText>
+                <MudText Typo="Typo.body2" Color="Color.Secondary" Align="Align.Center">
+                    Please fill in your account details to continue
+                </MudText>
+            </div>
+
+            <EditForm Model="@_request" OnValidSubmit="HandleLogin">
+                <DataAnnotationsValidator />
+                
+                <MudGrid Spacing="2">
+                    <MudItem xs="12">
+                        <MudTextField @bind-Value="_request.Username"
+                                      Label="Username"
+                                      Variant="Variant.Outlined"
+                                      Margin="Margin.Dense"
+                                      For="@(() => _request.Username)" />
+                    </MudItem>
+
+                    <MudItem xs="12">
+                        <MudTextField @bind-Value="_request.Password"
+                                      Label="Password"
+                                      Variant="Variant.Outlined"
+                                      Margin="Margin.Dense"
+                                      InputType="_passwordInputType"
+                                      Adornment="Adornment.End"
+                                      AdornmentIcon="@_passwordIcon"
+                                      OnAdornmentClick="OnPasswordAdornmentClick"
+                                      For="@(() => _request.Password)" />
+                    </MudItem>
+
+                    <MudItem xs="12" Class="d-flex justify-end pt-1">
+                        <MudLink Href="/forgot-password" Typo="Typo.caption" Color="Color.Primary" Underline="Underline.Hover">
+                            Forgot Password?
+                        </MudLink>
+                    </MudItem>
+
+                    <MudItem xs="12" Class="mt-2">
+                        <MudButton ButtonType="ButtonType.Submit"
+                                   Color="Color.Primary"
+                                   Variant="Variant.Filled"
+                                   FullWidth="true"
+                                   Size="Size.Large"
+                                   Disabled="@_isLoading"
+                                   StartIcon="@(_isLoading ? null : Icons.Material.Filled.Login)">
+                            @if (_isLoading)
+                            {
+                                <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" />
+                                <MudText Class="ms-2">Signing In...</MudText>
+                            }
+                            else
+                            {
+                                <MudText>Sign In</MudText>
+                            }
+                        </MudButton>
+                    </MudItem>
+
+                    <MudItem xs="12" Class="mt-4">
+                        <MudText Typo="Typo.body2" Align="Align.Center">
+                            Don't have an account? 
+                            <MudLink Href="/register" Color="Color.Primary" Typo="Typo.body2" Style="font-weight: 600;">
+                                Register Now
+                            </MudLink>
+                        </MudText>
+                    </MudItem>
+                </MudGrid>
+            </EditForm>
+
+        </MudPaper>
+    </MudContainer>
+</div>
+
+
+@code
+{
+    private LoginRequestDto _request = new();
+    private bool isShowPassword = false;
+    private string _passwordIcon = Icons.Material.Filled.VisibilityOff;
+    private InputType _passwordInputType = InputType.Password;
+    private bool _isLoading;
+    private CancellationTokenSource _cts = new();
+
+    private void OnPasswordAdornmentClick()
+    {
+        if (isShowPassword)
+        {
+            isShowPassword = false;
+            _passwordIcon = Icons.Material.Filled.VisibilityOff;
+            _passwordInputType = InputType.Password;
+        }
+        else
+        {
+            isShowPassword = true;
+            _passwordIcon = Icons.Material.Filled.Visibility;
+            _passwordInputType = InputType.Text;
+        }
+    }
+
+    private async Task HandleLogin()
+    {
+        _isLoading = true;
+        try
+        {
+            var httpClient = _httpClientFactory.CreateClient("AuthApiClient");
+            var response = await httpClient.PostAsJsonAsync("auth/sign-in", _request, _cts.Token);
+
+            if (response.IsSuccessStatusCode)
+            {
+                var result = await response.Content.ReadFromJsonAsync<ApiResponse<LoginResponseDto>>(_cts.Token);
+
+                if (result != null && result.IsSuccess && result.Data != null)
+                {
+                    await _localStorageService.SetItemAsync("accessToken", result.Data.AccessToken);
+                    await _localStorageService.SetItemAsync("refreshToken", result.Data.RefreshToken);
+                    await _localStorageService.SetItemAsync("sessionUser", result.Data.User);
+
+                    _authStateProvider.NotifyUserAuthentication(result.Data.AccessToken);
+
+                    _navigationManager.NavigateTo("");
+                }
+                else
+                {
+                    _snackBar.Add("Login failed", Severity.Error);
+                }
+            }
+            else
+            {
+                _snackBar.Add($"Error: {response.StatusCode}", Severity.Error);
+            }
+        }
+        catch(Exception ex)
+        {
+            _snackBar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+}

@@ -1,4 +1,5 @@
 ﻿using HRIS.Application.Dtos.Auth;
+using HRIS.Application.Dtos.Common;
 using HRIS.Application.Interfaces.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -17,8 +18,8 @@ namespace HRIS.Api.Controllers
             this._authService = authService;
         }
 
-        [HttpPost("me")]
-        public async Task<IActionResult> Login([FromBody] LoginRequest request, CancellationToken cancellationToken)
+        [HttpPost("sign-in")]
+        public async Task<IActionResult> Login([FromBody] LoginRequestDto request, CancellationToken cancellationToken)
         {
             if (request is null)
                 return BadRequest("request is null");
@@ -27,7 +28,7 @@ namespace HRIS.Api.Controllers
             if (response is null)
                 return BadRequest("response is null");
 
-            return Ok(response);
+            return Ok(ApiResponse<LoginResponseDto>.Ok(response));
         }
     }
 }

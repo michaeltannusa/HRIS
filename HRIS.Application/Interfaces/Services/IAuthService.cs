@@ -4,6 +4,6 @@ namespace HRIS.Application.Interfaces.Services
 {
     public interface IAuthService
     {
-        Task<LoginResponseDto> Login(LoginRequest request, CancellationToken cancellationToken);
+        Task<LoginResponseDto> Login(LoginRequestDto request, CancellationToken cancellationToken);
     }
 }
